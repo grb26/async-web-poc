@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Async Worker Demo</title>
+    <style>
+        body { font-family: sans-serif; padding: 2rem; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
+        #results { margin-top: 20px; border: 1px solid #ccc; padding: 10px; min-height: 100px;}
+        .entry { padding: 5px; border-bottom: 1px solid #eee; }
+    </style>
+</head>
+<body>
+
+    <h1>Node.js Async Worker Threads</h1>
+    <p>Click the button to spawn 5 complex calculations on the server.</p>
+    
+    <button id="startBtn">Start Calculations</button>
+
+    <h3>Results:</h3>
+    <div id="results">Waiting for input...</div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const resultsDiv = document.getElementById('results');
+        const btn = document.getElementById('startBtn');
+
+        // 1. Send signal to server to start
+        btn.addEventListener('click', () => {
+            resultsDiv.innerHTML = "<em>Calculations started... waiting for threads to report back.</em>";
+            socket.emit('start-calculations');
+        });
+
+        // 2. Listen for updates from the server
+        socket.on('calculation-done', (message) => {
+            const newElement = document.createElement('div');
+            newElement.className = 'entry';
+            newElement.innerText = "✅ " + message;
+            
+            // Append result to the list
+            resultsDiv.appendChild(newElement);
+        });
+    </script>
+</body>
+</html>
