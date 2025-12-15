@@ -15,15 +15,22 @@ app.get('/', (req, res) => {
 });
 
 // Helper function to run a worker
-function runWorker(id, duration) {
+function runWorker(id, duration, socket) {
     return new Promise((resolve, reject) => {
         const worker = new Worker('./worker.js', {
-            workerData: { id, duration } // Pass data to the worker
+            workerData: { id, duration }
         });
 
-        // Listen for messages from the worker
-        worker.on('message', (data) => {
-            resolve(data);
+        worker.on('message', (msg) => {
+            if (msg.status === 'progress') {
+                // If it's just progress, forward it to the browser immediately
+                socket.emit('worker-progress', { id: id, progress: msg.progress });
+            } 
+            else if (msg.status === 'done') {
+                // If it's done, resolve the promise so the server knows it finished
+                socket.emit('calculation-done', { id: id, result: msg.result });
+                resolve(msg.result);
+            }
         });
 
         worker.on('error', reject);
@@ -33,34 +40,25 @@ function runWorker(id, duration) {
     });
 }
 
-// Socket.io Connection Logic
 io.on('connection', (socket) => {
     console.log('A user connected');
 
-    // Listen for the "start-calculation" event from the client
     socket.on('start-calculations', async () => {
-        console.log('Starting batch of calculations...');
-        
-        // Let's spawn 5 concurrent calculations
         const tasks = [
-            { id: 1, duration: 2000 }, // 2 seconds
-            { id: 2, duration: 5000 }, // 5 seconds
-            { id: 3, duration: 1000 }, // 1 second
-            { id: 4, duration: 3000 }, // 3 seconds
-            { id: 5, duration: 4000 }  // 4 seconds
+            { id: 1, duration: 3000 },
+            { id: 2, duration: 6000 },
+            { id: 3, duration: 2000 },
+            { id: 4, duration: 5000 },
+            { id: 5, duration: 4000 }
         ];
 
-        // Loop through tasks and spawn a worker for each
         tasks.forEach((task) => {
-            // NOTE: We do NOT await here because we want them to run in parallel.
-            runWorker(task.id, task.duration)
+            // Pass the 'socket' object into the function so we can emit events from inside
+            runWorker(task.id, task.duration, socket)
                 .then((result) => {
-                    // When a specific worker finishes, send ONLY that result to the client
                     socket.emit('calculation-done', result);
                 })
-                .catch((err) => {
-                    console.error(err);
-                });
+                .catch(console.error);
         });
     });
 });

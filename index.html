@@ -26,20 +26,57 @@
         const resultsDiv = document.getElementById('results');
         const btn = document.getElementById('startBtn');
 
-        // 1. Send signal to server to start
         btn.addEventListener('click', () => {
-            resultsDiv.innerHTML = "<em>Calculations started... waiting for threads to report back.</em>";
+            resultsDiv.innerHTML = ""; // Clear previous results
             socket.emit('start-calculations');
+            
+            // Create a container for each expected task immediately
+            // We know we have IDs 1 through 5
+            [1, 2, 3, 4, 5].forEach(id => {
+                const container = document.createElement('div');
+                container.className = 'entry';
+                container.id = `task-${id}`; // Give it an ID so we can find it later
+                
+                // Add a label and a standard HTML5 progress bar
+                container.innerHTML = `
+                    <span>Task ${id}: </span>
+                    <progress id="bar-${id}" value="0" max="100"></progress>
+                    <span id="text-${id}">0%</span>
+                `;
+                resultsDiv.appendChild(container);
+            });
         });
 
-        // 2. Listen for updates from the server
-        socket.on('calculation-done', (message) => {
-            const newElement = document.createElement('div');
-            newElement.className = 'entry';
-            newElement.innerText = "✅ " + message;
+        // 1. Listen for Progress Updates
+        socket.on('worker-progress', (data) => {
+            // Find the specific progress bar for this Task ID
+            const bar = document.getElementById(`bar-${data.id}`);
+            const text = document.getElementById(`text-${data.id}`);
             
-            // Append result to the list
-            resultsDiv.appendChild(newElement);
+            if (bar && text) {
+                bar.value = data.progress;
+                text.innerText = data.progress + "%";
+            }
+        });
+
+        // 2. Listen for Completion
+        socket.on('calculation-done', (data) => {
+            // We don't need to do much here since the progress bar hits 100%, 
+            // but let's log it or change the color to green to indicate success.
+            console.log(data.result); 
+            
+            // Optional: Visual flair - change the text color to green when done
+            // We extract the ID from the message string for simplicity here, 
+            // or you could send the ID separately in the 'done' object.
+            const id = data.id; 
+            const container = document.getElementById(`task-${id}`);
+            const bar = document.getElementById(`bar-${data.id}`);
+            const text = document.getElementById(`text-${data.id}`);
+            if(container) container.style.color = "green";
+            if (bar && text) {
+                bar.value = 100;
+                text.innerText = "100%";
+            }
         });
     </script>
 </body>

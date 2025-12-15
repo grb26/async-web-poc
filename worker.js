@@ -1,23 +1,36 @@
 // worker.js
 const { parentPort, workerData } = require('worker_threads');
 
-// This function simulates a heavy CPU task (e.g., a massive loop)
 function complexCalculation(id, duration) {
     const start = Date.now();
-    
-    // Simulate CPU blockage for 'duration' milliseconds
-    while (Date.now() - start < duration) {
-        // This loop blocks this specific thread, but NOT the main server
+    const end = start + duration;
+    let lastPercentage = 0;
+
+    // We loop until time is up
+    while (Date.now() < end) {
+        // Calculate current progress
+        const elapsed = Date.now() - start;
+        const percentage = Math.floor((elapsed / duration) * 100);
+
+        // Only send a message if the percentage changed significantly (e.g., every 10%)
+        // This prevents flooding the server with millions of "1%" messages.
+        if (percentage > lastPercentage + 10) { 
+            lastPercentage = percentage;
+            
+            // Send a "progress" update
+            parentPort.postMessage({ 
+                status: 'progress', 
+                progress: percentage 
+            });
+        }
     }
 
-    return `Calculation #${id} finished in ${duration}ms`;
+    // Send the final "done" message
+    parentPort.postMessage({ 
+        status: 'done', 
+        result: `Calculation #${id} finished in ${duration}ms` 
+    });
 }
 
-// 1. We receive data from the main thread via 'workerData'
 const { id, duration } = workerData;
-
-// 2. Perform the heavy lifting
-const result = complexCalculation(id, duration);
-
-// 3. Send the result back to the main thread
-parentPort.postMessage(result);
+complexCalculation(id, duration);
